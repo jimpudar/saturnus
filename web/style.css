@@ -220,7 +220,7 @@
    the drawer takes the stage's right part, placed by the script, and the
    stage keeps it free so the calculator fits in the rest. Fullscreen
    covers both. */
-#calculator-view.ai-log-beside .stage:not(.fs) { padding-right: calc(var(--al-w) + var(--safe-r)); }
+#calculator-view.ai-log-beside:not(.floating-calculator) .stage:not(.fs) { padding-right: calc(var(--al-w) + var(--safe-r)); }
 #calculator-view.ai-log-beside .ai-log { min-height: 0; }
 :where(#calculator-view) .ai-log[hidden] { display: none; }
 :where(#calculator-view) .al-headbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); padding: var(--s2) var(--s2) var(--s2) var(--s4); border-bottom: 1px solid var(--al-rule); }
@@ -302,6 +302,15 @@
   place-items: center;
   overflow: auto;
 }
+/* The Mac's floating window takes the outline of the skin. Keep the panel's
+   and memory view's layout choices for the return to the normal window. */
+html:has(#calculator-view.floating-calculator:not([hidden])) { color-scheme: normal; }
+body:has(#calculator-view.floating-calculator:not([hidden])) { background: transparent; }
+#calculator-view.floating-calculator:not([hidden]) { display: block; }
+#calculator-view.floating-calculator > :is(.bar, .panel, .resize, #panel-show, #layer, #ai-log),
+#calculator-view.floating-calculator :is(.stage-tools, .tour-offer) { display: none; }
+#calculator-view.floating-calculator .stage { height: 100%; padding: 0; overflow: hidden; }
+
 /* Fullscreen (app.js): the browser's, or the stage laid over the page
    where it has none (fs-page). The calculator edge to edge (sat-calculator's
    setEdge) inside the safe areas: whole on the desk with a mouse, cropped

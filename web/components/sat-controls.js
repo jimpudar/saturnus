@@ -141,6 +141,7 @@ const TEMPLATE = `
 
   <section class="sec links">
     <div class="card">
+      <button id="float-calculator" type="button" class="row-btn" hidden>${icon("collapse", "ic-sm")}Float calculator</button>
       <button id="fullscreen" type="button" class="row-btn">${icon("expand", "ic-sm")}Fullscreen</button>
       <button id="shortcuts" type="button" class="row-btn">${icon("keyboard", "ic-sm")}<span>Keyboard shortcuts</span><kbd class="shortcuts-key kbd-hint" hidden></kbd></button>
       <button id="about" type="button" class="row-btn">${icon("info", "ic-sm")}<span>About Saturnus</span></button>

@@ -18,6 +18,7 @@ import { WRITABLE_MODELS, notCalculatorFiles, orderModels } from "./norom.js";
 import { dragResize } from "./shared/resize.js";
 import { Store, connect } from "./store.js";
 import { watchMessages, watchWriteMessages } from "./status.js";
+import { attachFloating } from "./floating.js";
 import { MemoryView } from "./memory.js";
 import { lockZoom } from "./nozoom.js";
 import { MemoryWrites, calculatorFiles, dropRefusal, screenRefusal } from "./writes.js";
@@ -55,6 +56,8 @@ let root = null;
 const $ = (id) => root.querySelector(`#${id}`);
 /** The view's elements, found once it is mounted (`findParts`). */
 let ui = null;
+/** The Mac app's calculator-only window. */
+let floating = null;
 
 function findParts() {
   const one = (sel) => root.querySelector(sel);
@@ -141,6 +144,7 @@ function blurAfter(fn) {
 }
 
 function setPanelHidden(hidden) {
+  if (floating?.on) floating.set(false);
   root.classList.toggle("panel-hidden", hidden);
   ui.panelShow.hidden = !hidden;
   prefs.set("panel", hidden ? "hidden" : "shown");
@@ -156,7 +160,8 @@ function setSheetOpen(open) {
  * calculator; `remember: false` leaves the remembered choice as it was
  * (the page closing it by itself).
  */
-function setLayerOpen(memory, open, { remember = true } = {}) {
+async function setLayerOpen(memory, open, { remember = true } = {}) {
+  if (open && floating?.on) await floating.set(false);
   root.classList.toggle("layer-open", open);
   ui.layer.hidden = !open;
   ui.layerShow.hidden = open;
@@ -167,6 +172,13 @@ function setLayerOpen(memory, open, { remember = true } = {}) {
   // The panel's kept width, clamped beside the view, back when it closes.
   refit?.();
   return memory.setOpen(open);
+}
+
+/** Show the memory view. When it was already open behind the floating
+ * calculator it needs only its normal window back. */
+function showLayer(memory) {
+  if (!memory.store.state.layer) return setLayerOpen(memory, true);
+  return floating?.set(false);
 }
 
 /**
@@ -209,7 +221,8 @@ async function exitFullscreen(store, bindings) {
   }
 }
 
-function toggleFullscreen(store, bindings) {
+async function toggleFullscreen(store, bindings) {
+  if (floating?.on) await floating.set(false);
   setSheetOpen(false);
   return isFullscreen() ? exitFullscreen(store, bindings) : enterFullscreen(store, bindings);
 }
@@ -224,7 +237,7 @@ async function screenToVariable(store, memory) {
   const why = screenRefusal(s);
   if (why) return store.set({ message: why, messageError: true });
   const frame = s.frame;
-  await (s.layer || setLayerOpen(memory, true));
+  await showLayer(memory);
   ui.layer.setTab("vars");
   return ui.layer.openScreenName(frame);
 }
@@ -245,7 +258,7 @@ function screenToStack(store) {
 function appActions(backend, store, memory, bindings, ai = null) {
   const s = store.state;
   const layerTab = (tab) => async () => {
-    await (s.layer || setLayerOpen(memory, true));
+    await showLayer(memory);
     ui.layer.setTab(tab);
   };
   const speed = (v, label) => ({
@@ -312,6 +325,7 @@ function appActions(backend, store, memory, bindings, ai = null) {
       keywords: "theme colours colors dark light mode system appearance",
       run: () => ui.controls.setTheme(t),
     })),
+    ...(floating?.actions() ?? []),
     { id: "fullscreen", title: isFullscreen() ? "Leave fullscreen" : "Fullscreen", description: `The calculator alone, edge to edge${keyHint(bindings, "fullscreen")}.`, keywords: "fullscreen full screen", run: () => toggleFullscreen(store, bindings) },
     // After the palette has closed, which gives the focus back to the page.
     { id: "shortcuts", title: "Keyboard shortcuts", description: `What each key does; change the keys for ON, α, the shifts and the app's actions${keyHint(bindings, "shortcuts")}.`, keywords: "keyboard shortcuts keys bindings rebind hotkeys layout", run: () => setTimeout(() => ui.shortcuts.open(), 0) },
@@ -395,6 +409,7 @@ function openAi(ai) {
  * it as this browser left it.
  */
 function toggleAiLog(ai, from = null, { restore = false } = {}) {
+  if (!restore && floating?.on) floating.set(false);
   Promise.all([ai, import("./ai-log.js")]).then(([a, { AiLogView }]) => {
     aiLogView ??= new AiLogView($("ai-log"), { log: a.log, say: (text, { error = false } = {}) => say(aiStore, text, error), prefs });
     if (restore) aiLogView.open({ remember: false });
@@ -667,7 +682,8 @@ function tourHooks(memory, store, bindings) {
 }
 
 /** Start the tour's chapter `id` once a dialog it came from (Search, About) has closed. */
-function startTour(id) {
+async function startTour(id) {
+  if (floating?.on) await floating.set(false);
   setSheetOpen(false);
   setTimeout(() => ui.tour.start(id), 0);
 }
@@ -703,7 +719,7 @@ function runBinding(id, { backend, store, memory, bindings }) {
         document.activeElement.blur();
         return undefined;
       }
-      return Promise.resolve(s.layer || setLayerOpen(memory, true)).then(() => ui.layer.focusIn());
+      return Promise.resolve(showLayer(memory)).then(() => ui.layer.focusIn());
     case "layer":
       return setLayerOpen(memory, !s.layer);
     case "fullscreen":
@@ -820,6 +836,16 @@ async function main({ model = null, pwa: installed = null, onModel = null, ai = 
   watchClockOnStart(backend, store, prefs);
   ui.calc.attach(backend, store, bindings);
   ui.calc.setReference(reference);
+  if (isMac && window.__TAURI__?.window) {
+    floating = attachFloating(root, ui.calc, {
+      invoke: window.__TAURI__.core.invoke, nativeWindow: window.__TAURI__.window.getCurrentWindow(),
+      report: (err) => say(store, String(err?.message ?? err), true),
+    });
+    store.watch(["model"], () => floating.set(false));
+    const button = $("float-calculator");
+    button.hidden = false;
+    button.addEventListener("click", blurAfter(() => { setSheetOpen(false); floating.set(true); }));
+  }
   const writes = new MemoryWrites(backend, store);
   acceptDrops(backend, store, writes);
   ui.layer.attach(memory, store, prefs, { reference, backend, bindings, writes, edit: (target, opts) => ui.palette.openEditor(target, opts) });
@@ -831,7 +857,7 @@ async function main({ model = null, pwa: installed = null, onModel = null, ai = 
     bindings,
     actions: () => appActions(backend, store, memory, bindings, aiAccess),
     onMenu: async (menu) => {
-      await (store.state.layer || setLayerOpen(memory, true));
+      await showLayer(memory);
       ui.layer.showMenu(menu.path);
     },
   });
@@ -1135,6 +1161,7 @@ export function mountCalculator(el, { shown: isShown = () => true, model = null,
       ready.then(() => useAi?.(p));
     },
     setShown(on, { visibility: counts = false } = {}) {
+      if (!on && !counts) floating?.set(false);
       const hidden = counts && !on;
       if (hidden !== viewHidden) {
         viewHidden = hidden;

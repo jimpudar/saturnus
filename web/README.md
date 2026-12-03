@@ -308,6 +308,12 @@ hover. `web/test/overflow.test.mjs` opens every view at 360, 390, 430,
 horizontal overflow (it skips without Chrome; `just web-audit` makes
 that a failure).
 
+In the Mac app, **Float calculator** in the controls or the command palette
+shows just the calculator in a window shaped like its case. Drag the case to
+move it. Right-click the case (or open the palette with ⌘K) for **Keep on
+top** and **Return to the normal window**. Returning puts the controls back
+and restores the window's size and position.
+
 **Fullscreen** shows the calculator alone, edge to edge: the case is
 dropped and the skin cropped to its face (the plates, the window, the logo
 and the keys), scaled to the screen's width or height, on the case's

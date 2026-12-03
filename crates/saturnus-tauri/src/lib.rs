@@ -46,6 +46,8 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod files;
+#[cfg(target_os = "macos")]
+mod floating;
 pub mod mcp;
 pub mod mcp_app;
 pub mod order;
@@ -880,7 +882,10 @@ fn selftest(app: &tauri::App) {
         .unwrap_or(30);
     // `SATURNUS_SELFTEST_SCRIPT=roms` runs the remembered-ROM checks
     // instead, in the phase `SATURNUS_SELFTEST_PHASE` names.
-    let script = if std::env::var("SATURNUS_SELFTEST_SCRIPT").as_deref() == Ok("roms") {
+    let choice = std::env::var("SATURNUS_SELFTEST_SCRIPT");
+    let script = if choice.as_deref() == Ok("floating") {
+        include_str!("selftest-floating.js").to_string()
+    } else if choice.as_deref() == Ok("roms") {
         let phase = std::env::var("SATURNUS_SELFTEST_PHASE").unwrap_or_default();
         let phase: String = phase.chars().filter(char::is_ascii_alphanumeric).collect();
         include_str!("selftest-roms.js").replace("__PHASE__", &phase)
@@ -915,7 +920,10 @@ fn no_app_nap() {
 pub fn run() {
     #[cfg(target_os = "macos")]
     no_app_nap();
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.manage(floating::Floating::default());
+    let builder = builder
         .plugin(tauri_plugin_dialog::init())
         .manage(transfer::Serial::default())
         .setup(|app| {
@@ -948,6 +956,12 @@ pub fn run() {
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 webview.state::<transfer::Serial>().0.close_all();
+                #[cfg(target_os = "macos")]
+                if let Some(window) = webview.get_webview_window(webview.label())
+                    && let Err(e) = floating::set_calculator_window(window, webview.state(), None)
+                {
+                    eprintln!("saturnus: could not restore the calculator window: {e}");
+                }
                 // Nor are its tools ready: AI apps' calls wait for it to attach.
                 if let Some(local) = webview.try_state::<mcp_app::Local>() {
                     local.bridge().detach();
@@ -965,6 +979,8 @@ pub fn run() {
             tauri::generate_handler![
                 command,
                 set_theme,
+                #[cfg(target_os = "macos")]
+                floating::set_calculator_window,
                 emulator_roms,
                 emulator_rom,
                 transfer::serial_ports,
@@ -999,7 +1015,23 @@ pub fn run() {
     let builder = builder.invoke_handler(handler![selftest_log]);
     #[cfg(not(debug_assertions))]
     let builder = builder.invoke_handler(handler![]);
-    match builder.build(tauri::generate_context!()) {
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "macos")]
+    let context = {
+        let mut context = context;
+        // WKWebView needs transparency at creation. The normal page paints its desk.
+        if let Some(main) = context
+            .config_mut()
+            .app
+            .windows
+            .iter_mut()
+            .find(|w| w.label == "main")
+        {
+            main.transparent = true;
+        }
+        context
+    };
+    match builder.build(context) {
         Ok(app) => app.run(|handle, event| {
             // The macOS menu's Quit (Cmd+Q) ends the app without a
             // `CloseRequested`: the window's save would not run. After a

@@ -922,7 +922,9 @@ pub fn run() {
     no_app_nap();
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.manage(floating::Floating::default());
+    let builder = builder
+        .menu(floating::menu)
+        .manage(floating::Floating::default());
     let builder = builder
         .plugin(tauri_plugin_dialog::init())
         .manage(transfer::Serial::default())
@@ -962,6 +964,10 @@ pub fn run() {
                 {
                     eprintln!("saturnus: could not restore the calculator window: {e}");
                 }
+                #[cfg(target_os = "macos")]
+                if let Err(e) = floating::set_float_menu(webview.state(), false, false) {
+                    eprintln!("saturnus: could not reset the floating calculator menu: {e}");
+                }
                 // Nor are its tools ready: AI apps' calls wait for it to attach.
                 if let Some(local) = webview.try_state::<mcp_app::Local>() {
                     local.bridge().detach();
@@ -981,6 +987,8 @@ pub fn run() {
                 set_theme,
                 #[cfg(target_os = "macos")]
                 floating::set_calculator_window,
+                #[cfg(target_os = "macos")]
+                floating::set_float_menu,
                 emulator_roms,
                 emulator_rom,
                 transfer::serial_ports,

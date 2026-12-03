@@ -1161,7 +1161,10 @@ export function mountCalculator(el, { shown: isShown = () => true, model = null,
       ready.then(() => useAi?.(p));
     },
     setShown(on, { visibility: counts = false } = {}) {
-      if (!on && !counts) floating?.set(false);
+      if (!counts && floating) {
+        if (on) floating.syncMenu();
+        else floating.set(false);
+      }
       const hidden = counts && !on;
       if (hidden !== viewHidden) {
         viewHidden = hidden;

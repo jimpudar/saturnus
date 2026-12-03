@@ -8,10 +8,16 @@ export function attachFloating(root, calc, { invoke, nativeWindow, report }) {
   let pinned = false;
   let changing = Promise.resolve();
 
+  // Enable the native item only once this page can receive its clicks.
+  const listening = nativeWindow.listen("toggle-float-calculator", () => set());
+  const syncMenu = () => listening.then(() => invoke("set_float_menu", { enabled: !root.hidden, checked: on })).catch(report);
+
   // A second command (including leaving the view) waits for the resize.
-  function set(open) {
+  function set(target) {
     changing = changing.then(async () => {
-      if (open === on) return;
+      // A toggle takes its turn after any earlier click or resize.
+      const open = target ?? !on;
+      if (open === on || (open && root.hidden)) return;
       let sizes = null;
       if (open) {
         if (root.querySelector(".stage.fs")) throw new Error("Leave fullscreen first.");
@@ -30,7 +36,7 @@ export function attachFloating(root, calc, { invoke, nativeWindow, report }) {
       pinned = false;
       root.classList.toggle("floating-calculator", on);
       calc.fit();
-    }).catch(report);
+    }).catch(report).then(syncMenu);
     return changing;
   }
 
@@ -45,7 +51,7 @@ export function attachFloating(root, calc, { invoke, nativeWindow, report }) {
 
   function actions() {
     return [
-      { id: "float", title: on ? "Return to the normal window" : "Float calculator", description: on ? "Show the calculator with its controls again." : "Show just the calculator. Drag its case to move it. Right-click the case for window options.", keywords: "float calculator window restore", run: () => set(!on) },
+      { id: "float", title: on ? "Return to the normal window" : "Float calculator", description: on ? "Show the calculator with its controls again." : "Show just the calculator. Drag its case to move it. Choose View → Float Calculator again to return.", keywords: "float calculator window restore", run: () => set() },
       ...(on ? [{ id: "on-top", title: pinned ? "Stop keeping on top" : "Keep on top", description: "Keep the calculator above other windows.", keywords: "float pin always on top", run: pin }] : []),
     ];
   }
@@ -62,5 +68,6 @@ export function attachFloating(root, calc, { invoke, nativeWindow, report }) {
     e.preventDefault();
     openMenu({ at: { x: e.clientX, y: e.clientY }, label: "Calculator window", items: actions().map((a) => ({ text: a.title, run: a.run })) });
   });
-  return { actions, set, get on() { return on; } };
+  syncMenu();
+  return { actions, set, syncMenu, get on() { return on; } };
 }

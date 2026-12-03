@@ -10,7 +10,9 @@ branch: iter-79/floating-calculator
 # A floating calculator on the Mac
 
 The calculator can sit beside another app with only its case visible. The
-controls and the command palette offer **Float calculator**. The case is the
+View menu offers **Float Calculator**, checked while floating. Choosing it
+again restores the normal window. The controls and command palette offer
+the same action. The case is the
 handle for moving the window. Its context menu and the palette offer **Keep
 on top** and **Return to the normal window**.
 

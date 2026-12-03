@@ -3,7 +3,56 @@
 
 use std::sync::Mutex;
 
-use tauri::{LogicalPosition, LogicalSize, Manager, State, WebviewWindow};
+use tauri::menu::{CheckMenuItem, Menu, MenuItemKind, Submenu};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewWindow, Wry};
+
+/// Add the toggle to Tauri's standard View menu, beside Enter Full Screen.
+/// The page handles a click through the same transition as its controls.
+pub(crate) fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::default(app)?;
+    let toggle = CheckMenuItem::with_id(
+        app,
+        "float-calculator",
+        "Float Calculator",
+        false,
+        false,
+        None::<&str>,
+    )?;
+    app.manage(toggle.clone());
+    app.on_menu_event({
+        let id = toggle.id().clone();
+        move |app, event| {
+            if event.id() == &id
+                && let Err(e) = app.emit_to("main", "toggle-float-calculator", ())
+            {
+                eprintln!("saturnus: could not toggle the calculator window: {e}");
+            }
+        }
+    });
+    // Tauri gives the default View submenu a generated ID.
+    for entry in menu.items()? {
+        if let MenuItemKind::Submenu(view) = entry
+            && view.text()? == "View"
+        {
+            view.prepend(&toggle)?;
+            return Ok(menu);
+        }
+    }
+    menu.append(&Submenu::with_items(app, "View", true, &[&toggle])?)?;
+    Ok(menu)
+}
+
+/// Home and Files disable the item. The checkmark follows the window after
+/// each transition, including one refused by fullscreen or a missing skin.
+#[tauri::command]
+pub(crate) fn set_float_menu(
+    item: State<'_, CheckMenuItem<Wry>>,
+    enabled: bool,
+    checked: bool,
+) -> tauri::Result<()> {
+    item.set_checked(checked)?;
+    item.set_enabled(enabled)
+}
 
 #[derive(Default)]
 pub(crate) struct Floating(Mutex<Option<NormalWindow>>);

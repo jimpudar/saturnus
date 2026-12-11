@@ -279,7 +279,9 @@ digits, `+ - * /`, `.`, Space, Enter, Backspace, Delete (DEL), the
 arrows, `'`, `^` and F1-F6 (the menu keys) type as printed. ON (Escape),
 α (Tab), the shifts and the app's actions are shortcuts you can change
 in the "Keyboard shortcuts" dialog, which warns about keys the browser
-or another action already uses. Pasting text, or sending it from
+or another action already uses. On the HP 48GX, the dialog also lets
+you assign shortcuts to +/−, EEX, DEL, backspace, SIN, COS, TAN, √x,
+yˣ and 1/x. Pasting text, or sending it from
 Search, types it into the command line key by key (48SX, 48GX, 49G).
 
 **Speed.** The calculator runs in real time, or at 2×, 4× or Max. The

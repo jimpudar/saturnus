@@ -80,7 +80,7 @@ export const CHAPTERS = [
         id: "shortcuts",
         anchor: "#shortcuts",
         title: "Keyboard shortcuts",
-        text: "Keyboard shortcuts lists every key. There you can change the keys for ON, α, the shifts and the app's actions.",
+        text: "Keyboard shortcuts lists every key. Choose Add key to assign a shortcut to a calculator button or an app action.",
         setup: "panel",
         when: { pointer: "fine" },
       },

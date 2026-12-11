@@ -1,6 +1,5 @@
-// The keyboard shortcuts that can be changed: the calculator keys a
-// computer has no key for (ON, α, the shifts) and the app's actions. A
-// binding is the physical key (`KeyboardEvent.code`) plus its modifiers,
+// Shortcuts for calculator keys and app actions. A binding is the
+// physical key (`KeyboardEvent.code`) plus its modifiers,
 // `Alt+KeyO`, so it is the same key on every layout; it is shown with the
 // label the layout gives that key. Defaults, the user's changes (only
 // those are stored), matching a keydown, labels and the warnings for a
@@ -14,15 +13,13 @@
 const MODS = ["Ctrl", "Alt", "Shift", "Meta"];
 
 /**
- * The bindable actions in the order the dialog lists them (and the order
- * that decides when two share a key). `Mod` is Cmd on a Mac, Ctrl
- * elsewhere. Every action has a default reachable without a dead key on
+ * The bindable actions in priority order when two share a key. `Mod`
+ * is Cmd on a Mac, Ctrl elsewhere. Defaults are reachable without a dead key on
  * the US, UK, German, Swiss German and French layouts, and no default
  * without a modifier is a key that types a character on them (or on
  * Dvorak): `[` and `]` are `+` on German and `/` and `=` on Dvorak, so
- * the shifts are Alt chords (web/test/bindings.test.mjs). The screen to
- * a variable or the stack have no default (`keys: []`): a key can be
- * given them.
+ * the shifts are Alt chords (web/test/bindings.test.mjs). An empty
+ * `keys` list lets the user add a shortcut without assigning a default.
  */
 export const ACTIONS = [
   { id: "on", group: "calculator", title: "ON", description: "The ON key (also CANCEL; EXIT on the 42S, CLR on the 27S, 17BII and 17B).", keys: ["Escape", "Alt+KeyO"] },
@@ -42,6 +39,19 @@ export const ACTIONS = [
   { id: "screenToStack", group: "app", title: "Screen to stack", description: "The display as a graphic, on stack level 1 (48SX, 48GX, 49G).", keys: [] },
   { id: "darker", group: "app", title: "Darker display", description: "One step darker (ON and +).", keys: ["Alt+ArrowUp"] },
   { id: "lighter", group: "app", title: "Lighter display", description: "One step lighter (ON and −).", keys: ["Alt+ArrowDown"] },
+  // Keep existing bindings first if a user's shortcut already uses one of these keys.
+  ...[
+    { id: "neg", title: "+/-", description: "Change sign.", keys: ["Alt+Minus"] },
+    { id: "eex", title: "EEX", description: "Enter an exponent.", keys: ["Alt+KeyX"] },
+    { id: "del", title: "DEL", description: "Delete forwards.", fixed: "Delete", keys: [] },
+    { id: "backspace", title: "⬅ (backspace)", description: "Delete backwards.", fixed: "Backspace", keys: [] },
+    { id: "sin", title: "SIN", description: "Sine.", keys: ["Alt+KeyI"] },
+    { id: "cos", title: "COS", description: "Cosine.", keys: ["Alt+KeyC"] },
+    { id: "tan", title: "TAN", description: "Tangent.", keys: ["Alt+KeyT"] },
+    { id: "sqrt", title: "√x", description: "Square root.", keys: ["Alt+KeyQ"] },
+    { id: "power", title: "yˣ", description: "Raise to a power.", fixed: "^", keys: [] },
+    { id: "inv", title: "1/x", description: "Reciprocal.", keys: ["Alt+Slash"] },
+  ].map((a) => ({ ...a, group: "calculator", model: "48gx" })),
 ];
 
 const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
@@ -229,9 +239,10 @@ export function reserved(text, { isMac = false, host = "worker" } = {}) {
  * `host` the row-number default and which shortcuts are the browser's.
  */
 export class Bindings {
-  constructor({ isMac = false, host = "worker", saved = null } = {}) {
+  constructor({ isMac = false, host = "worker", saved = null, model = null } = {}) {
     this.isMac = isMac;
     this.host = host;
+    this.model = model;
     /** The layout's labels (`Map` code -> character), once known. */
     this.layout = null;
     this.listeners = new Set();
@@ -284,6 +295,13 @@ export class Bindings {
     this.changed_();
   }
 
+  setModel(model) {
+    if (model === this.model) return;
+    this.model = model;
+    this.index();
+    this.changed_(false);
+  }
+
   /** Replace action `id`'s keys. */
   set(id, list) {
     if (!BY_ID.has(id)) return;
@@ -304,11 +322,11 @@ export class Bindings {
     this.set(id, this.keys(id).filter((k) => k !== combo));
   }
 
-  /** Back to the defaults: action `id`, or everything. */
+  /** Back to the defaults: action `id`, or every shortcut shown for this model. */
   reset(id = null) {
     if (id) this.changed.delete(id);
     else {
-      this.changed.clear();
+      for (const a of this.actions) this.changed.delete(a.id);
       this.numberChanged = null;
     }
     this.index();
@@ -316,9 +334,10 @@ export class Bindings {
   }
 
   index() {
+    this.actions = ACTIONS.filter((a) => !a.model || a.model === this.model);
     /** Combination -> the actions bound to it, in the list's order. */
     this.byCombo = new Map();
-    for (const a of ACTIONS) {
+    for (const a of this.actions) {
       for (const k of this.keys(a.id)) {
         if (!this.byCombo.has(k)) this.byCombo.set(k, []);
         this.byCombo.get(k).push(a.id);
@@ -336,14 +355,13 @@ export class Bindings {
 
   /** Whether keydown `e` is action `id`'s. */
   is(id, e) {
-    const combo = comboOf(e);
-    return Boolean(combo) && this.keys(id).includes(combo);
+    return this.byCombo.get(comboOf(e))?.includes(id) ?? false;
   }
 
   /** The layout's labels (a `Map` of code to character); the labels change, the bindings do not. */
   setLayout(map) {
     this.layout = map;
-    this.changed_();
+    this.changed_(false);
   }
 
   /** `combo` as shown on this platform and layout. */
@@ -378,7 +396,7 @@ export class Bindings {
     const r = reserved(combo, { isMac: this.isMac, host: this.host });
     if (r) out.push({ kind: "reserved", text: r });
     const plain = !c.ctrl && !c.alt && !c.meta;
-    if (plain && !c.shift && FIXED[c.code]) out.push({ kind: "fixed", text: `Also the calculator's ${FIXED[c.code]} key; this shortcut takes it over.` });
+    if (plain && !c.shift && FIXED[c.code] && BY_ID.get(id)?.fixed !== c.code) out.push({ kind: "fixed", text: `Also the calculator's ${FIXED[c.code]} key; this shortcut takes it over.` });
     if (plain && TYPES.test(c.code)) {
       // With the layout's map the key's own character decides; without it every character key may type one.
       const ch = this.layout?.get(c.code);
@@ -401,8 +419,9 @@ export class Bindings {
     return () => this.listeners.delete(fn);
   }
 
-  changed_() {
-    for (const fn of this.listeners) fn(this);
+  /** Model and layout changes update the dialog without writing shortcut preferences. */
+  changed_(preferencesChanged = true) {
+    for (const fn of this.listeners) fn(this, preferencesChanged);
   }
 }
 

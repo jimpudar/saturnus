@@ -328,7 +328,7 @@ function appActions(backend, store, memory, bindings, ai = null) {
     ...(floating?.actions() ?? []),
     { id: "fullscreen", title: isFullscreen() ? "Leave fullscreen" : "Fullscreen", description: `The calculator alone, edge to edge${keyHint(bindings, "fullscreen")}.`, keywords: "fullscreen full screen", run: () => toggleFullscreen(store, bindings) },
     // After the palette has closed, which gives the focus back to the page.
-    { id: "shortcuts", title: "Keyboard shortcuts", description: `What each key does; change the keys for ON, α, the shifts and the app's actions${keyHint(bindings, "shortcuts")}.`, keywords: "keyboard shortcuts keys bindings rebind hotkeys layout", run: () => setTimeout(() => ui.shortcuts.open(), 0) },
+    { id: "shortcuts", title: "Keyboard shortcuts", description: `View or change shortcuts for this calculator and the app's actions${keyHint(bindings, "shortcuts")}.`, keywords: "keyboard shortcuts keys bindings rebind hotkeys layout", run: () => setTimeout(() => ui.shortcuts.open(), 0) },
     { id: "panel", title: root.classList.contains("panel-hidden") ? "Show the controls panel" : "Hide the controls panel", description: "The panel with the calculator, Reset, saved states and the speed.", keywords: "panel controls sidebar toggle", run: () => setPanelHidden(!root.classList.contains("panel-hidden")) },
     { id: "about", title: "About Saturnus", description: "What Saturnus is, what it was built from, and the manuals.", keywords: "about sources manuals licence", run: () => ui.about.open() },
     // Files, on this calculator when it can reach it (its route, web/router.js).
@@ -984,8 +984,8 @@ async function main({ model = null, pwa: installed = null, onModel = null, ai = 
     ui.controls.setShortcutsKey(bindings.labelOf("shortcuts"));
     ui.layer.showKeys();
   };
-  bindings.onChange(() => {
-    prefs.set("keys", JSON.stringify(bindings));
+  bindings.onChange((current, preferencesChanged) => {
+    if (preferencesChanged) prefs.set("keys", JSON.stringify(current));
     showBindings();
   });
   showBindings();

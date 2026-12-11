@@ -42,13 +42,44 @@ test("matching: the defaults, Cmd on a Mac and Ctrl elsewhere for the palette, g
   assert.equal(pc.match(ev("KeyE", { altKey: true }), "app"), null);
   assert.deepEqual(pc.warnings("edit", "Ctrl+KeyE"), []);
   assert.deepEqual(mac.warnings("edit", "Meta+KeyE"), []);
-  // Every action but the screen's writes, which have no key until one is given.
-  const keyless = ["screenToVar", "screenToStack"];
+  // The screen writes and the GX keys that already have a fixed typing shortcut.
+  const keyless = ["screenToVar", "screenToStack", "del", "backspace", "power"];
   for (const a of ACTIONS) assert.equal(pc.keys(a.id).length > 0, !keyless.includes(a.id), `${a.id} has a default`);
   pc.add("screenToVar", "Alt+Shift+KeyV");
   assert.equal(pc.match(ev("KeyV", { altKey: true, shiftKey: true }), "app"), "screenToVar");
   pc.reset("screenToVar");
   assert.deepEqual(pc.keys("screenToVar"), []);
+});
+
+test("48GX shortcuts follow the shown model and keep their saved keys across switches", () => {
+  const b = new Bindings({ model: "48gx" });
+  const gx = b.actions.filter((a) => a.model === "48gx");
+  assert.deepEqual(gx.map((a) => a.id), ["neg", "eex", "del", "backspace", "sin", "cos", "tan", "sqrt", "power", "inv"]);
+  for (const a of gx) {
+    for (const k of b.keys(a.id)) {
+      const { code } = parseCombo(k);
+      assert.equal(b.match(ev(code, { altKey: true })), a.id);
+      assert.deepEqual(b.warnings(a.id, k), []);
+    }
+  }
+  const key = ev("KeyS");
+  b.set("sin", ["KeyS"]);
+  assert.equal(b.match(key), "sin");
+  const saved = b.toJSON();
+  const other = new Bindings({ model: "48sx", saved });
+  assert.equal(other.match(key), null);
+  assert.equal(other.actions.some((a) => a.model === "48gx"), false);
+  other.reset();
+  other.setModel("48gx");
+  assert.equal(other.match(key), "sin");
+
+  // A previously assigned app key still wins over a new GX default.
+  other.set("speed", ["Alt+KeyX"]);
+  assert.equal(other.match(ev("KeyX", { altKey: true })), "speed");
+  assert.equal(other.warnings("speed", "Alt+KeyX")[0].kind, "conflict");
+  other.setModel("49g");
+  assert.deepEqual(other.warnings("speed", "Alt+KeyX"), []);
+  assert.equal(other.match(key), null);
 });
 
 test("rebinding is stored as the changes only, survives a reload, and reset restores", () => {

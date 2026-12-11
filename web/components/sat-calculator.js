@@ -65,10 +65,6 @@ const KEYMAP_ANY = {
   Enter: ["enter", "input"],
 };
 /**
- * The calculator keys of the rebindable actions (web/bindings.js): ON,
- * alpha and the shifts, the first name the model has.
- */
-/**
  * Whether an open dialog is modal. Engines without `:modal` (older
  * WebKitGTK, the desktop app on Linux) throw on the selector: there an open
  * dialog counts as modal, as every dialog of this page is opened with
@@ -81,10 +77,6 @@ function isModal(dialog) {
     return dialog.open;
   }
 }
-
-const BOUND_KEYS = {
-  on: ["on"], alpha: ["alpha"], leftshift: ["leftshift", "shift"], rightshift: ["rightshift"],
-};
 
 /** Annunciator glyphs, generic marks in strip order. */
 const ANNUNCIATORS = [
@@ -553,6 +545,7 @@ export class SatCalculator extends HTMLElement {
   /** Draw the shown model and show or hide the empty state. */
   onModel() {
     const model = this.shownModel();
+    this.bindings?.setModel(model);
     if (model && this.skinModel !== model) this.renderSkin(model);
     const empty = !isLive(this.store.state);
     this.ui.noRom.hidden = !empty;
@@ -1130,22 +1123,14 @@ export class SatCalculator extends HTMLElement {
    */
   onKeyDown(e, held = false) {
     if (e.defaultPrevented) return;
-    const t = e.target;
-    if (!held) {
-      if (t instanceof HTMLSelectElement || t instanceof HTMLInputElement || t instanceof HTMLButtonElement) return;
-      // A dialog and the memory view keep the keys while the focus is inside
-      // them (the event's path, as a handler there may have redrawn its target).
-      if (e.composedPath().some((n) => n instanceof Element && n.matches("dialog[open], sat-explorer"))) return;
-      // A modal dialog (the palette, the shortcuts) keeps the keys even when nothing in it has the focus.
-      if ([...document.querySelectorAll("dialog[open]")].some(isModal)) return;
-    }
-    // A binding first: ON, alpha or a shift (it may be a combination);
-    // a key bound to an app action is the page's (app.js).
+    if (!held && (e.target instanceof HTMLButtonElement || !this.ownsKeys(e))) return;
+    // A binding first. App actions are handled by the page (app.js).
     const id = this.bindings?.match(e) ?? null;
     if (id && action(id).group !== "calculator") return;
     if (!id && (e.ctrlKey || e.metaKey || e.altKey)) return;
-    const name = id ? BOUND_KEYS[id].find((n) => this.keyNames.has(n)) ?? null : this.keyFor(e);
-    if (id && !name) return;
+    // Calculator actions use their script key names. Single-shift models call leftshift "shift".
+    const name = id === "leftshift" && !this.keyNames.has(id) ? "shift" : id ?? this.keyFor(e);
+    if (id && !this.keyNames.has(name)) return;
     if (name) {
       e.preventDefault();
       if (!e.repeat && this.pressKey(name)) this.keyboardDown.set(e.code, name);

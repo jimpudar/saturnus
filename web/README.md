@@ -536,12 +536,29 @@ defaults (Mod is Cmd on a Mac, Ctrl elsewhere):
 | save screen | Alt+Shift+S |
 | search rows 1-9 | see Search (a modifier, chosen in the dialog) |
 
+The **HP 48GX** also has these shortcuts in both the main and floating
+calculator. Choose **Add key** beside any of these buttons to assign
+another shortcut. Alt is Option on a Mac.
+
+| HP 48GX key | Keyboard |
+| --- | --- |
+| +/− | Alt+- |
+| EEX | Alt+X |
+| DEL | Delete (fixed) |
+| ⬅ (backspace) | Backspace (fixed) |
+| SIN | Alt+I |
+| COS | Alt+C |
+| TAN | Alt+T |
+| √x | Alt+Q |
+| yˣ | `^` (fixed) |
+| 1/x | Alt+/ |
+
 No default is a dead key on the US, UK, German, Swiss German or French
 layouts. No default without a modifier types a character the calculator
 uses on those layouts or on Dvorak. (`[` and `]`, the old shifts, are `+`
 on German and `/`, `=` on Dvorak.) A key that is dead on one of these
 layouts says so in the dialog. The dialog also warns
-when a key is another action's (the first in the list wins), the
+when a key is another action's (and says which wins), the
 browser's or the system's (Cmd/Ctrl+digit for tabs, Alt+digit on Linux,
 Shift+Esc in Firefox, Esc in fullscreen, Cmd+Q/W), one of the fixed
 calculator keys, or one that types a character (with the layout's map,

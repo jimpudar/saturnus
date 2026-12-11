@@ -1,6 +1,6 @@
 // <sat-shortcuts>: the "Keyboard shortcuts" dialog. Lists what the
-// computer keyboard does: typing (fixed), the calculator keys a keyboard
-// has no key for and the app's actions (both rebindable, web/bindings.js),
+// computer keyboard does: typing (fixed), calculator keys and app
+// actions (both rebindable, web/bindings.js),
 // and the palette's row-number modifier. A key is added by pressing it
 // while the row records; each key shows its warnings (another action's,
 // the browser's, a dead key). Clicks with a modifier on the drawn keys
@@ -8,7 +8,7 @@
 // its own key and the palette. A modal <dialog>: the calculator leaves
 // its keys alone. Light DOM.
 
-import { ACTIONS, NUMBER_MODIFIERS, comboOf, numberLabel } from "../bindings.js";
+import { NUMBER_MODIFIERS, comboOf, numberLabel } from "../bindings.js";
 import { clickLabel } from "../shiftclick.js";
 import { el } from "../shared/dom.js";
 import { shown } from "../view.js";
@@ -209,14 +209,18 @@ export class SatShortcuts extends HTMLElement {
 
   render() {
     const b = this.bindings;
+    if (this.recording && !b.actions.some((a) => a.id === this.recording)) {
+      this.stopRecording();
+      return;
+    }
     // The rows are rebuilt: a focused chip or link inside one gives its focus to the row's Add key.
     const had = this.contains(document.activeElement) ? document.activeElement.closest("tr[data-id]")?.dataset.id : null;
     for (const group of ["calculator", "app"]) {
-      const rows = ACTIONS.filter((a) => a.group === group).map((a) => this.row(a));
+      const rows = b.actions.filter((a) => a.group === group).map((a) => this.row(a));
       if (group === "app") rows.push(this.numberRow());
       this.ui[group].replaceChildren(...rows);
     }
-    this.ui.dialog.querySelector(".shortcuts-reset").disabled = ACTIONS.every((a) => b.isDefault(a.id)) && !b.numberChanged;
+    this.ui.dialog.querySelector(".shortcuts-reset").disabled = b.actions.every((a) => b.isDefault(a.id)) && !b.numberChanged;
     if (had && !this.contains(document.activeElement)) this.focusAdd(had);
   }
 
@@ -248,9 +252,11 @@ export class SatShortcuts extends HTMLElement {
     return el("tr", { "data-id": a.id },
       el("th", { scope: "row" }, el("span", { class: "sc-title", text: a.title }), el("span", { class: "sc-desc", text: a.description })),
       el("td", { class: "sc-keys" },
-        el("div", { class: "chips" }, ...chips, keys.length ? null : el("span", { class: "muted", text: "no key" }), add, useEsc),
+        el("div", { class: "chips" },
+          a.fixed ? el("span", { class: "muted" }, el("kbd", { text: a.fixed }), " (fixed)") : null,
+          ...chips, keys.length || a.fixed ? null : el("span", { class: "muted", text: "no key" }), add, useEsc),
         notes.length ? el("ul", { class: "warns" }, ...notes) : null),
-      el("td", { class: "sc-reset" }, b.isDefault(a.id) ? null : el("button", { type: "button", class: "link", "data-act": "default", title: `Back to ${b.defaults(a.id).map((k) => b.label(k)).join(", ")}` }, "Reset")));
+      el("td", { class: "sc-reset" }, b.isDefault(a.id) ? null : el("button", { type: "button", class: "link", "data-act": "default", title: `Restore default shortcuts for ${a.title}` }, "Reset")));
   }
 
   numberRow() {
